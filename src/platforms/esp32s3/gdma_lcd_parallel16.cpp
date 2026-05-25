@@ -124,15 +124,22 @@
      
     // Fastest speed I can get with Octoal PSRAM to work before nothing shows. Based on manual testing.
     // If using an ESP32-S3 with slower (half the bandwidth) Q-SPI (Quad), then the divisor will need to be '20' (8Mhz) which wil be flickery! 
-    if (psram_clkspeed_limit) 
+    if (psram_clkspeed_limit)
     {
-        ESP_LOGI("S3", "DMA buffer is on PSRAM. Limiting clockspeed....");   
-        //LCD_CAM.lcd_clock.lcd_clkm_div_num = 10; //16mhz is the fasted the Octal PSRAM can support it seems from faptastic's testing using an N8R8 variant (Octal SPI PSRAM).
-        
+        ESP_LOGI("S3", "DMA buffer is on PSRAM. Limiting clockspeed....");
         // https://github.com/mrfaptastic/ESP32-HUB75-MatrixPanel-DMA/issues/441#issuecomment-1513631890
-		// and 
-		// https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA/issues/442
-        LCD_CAM.lcd_clock.lcd_clkm_div_num = 12; // 13Mhz is the fastest output from PSRAM if we want to be able to service other peripherals as well.
+        // https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA/issues/442
+        // Default divider 12 (= 13 MHz) is the hardcoded edge of N16R8 OPI
+        // PSRAM bandwidth. With per-pixel cache writebacks competing for the
+        // same OPI bus that GDMA is scanning, 13 MHz produces flickered
+        // frames on N16R8 (upstream issue #926). Allow build-flag override
+        // via -DS3_PSRAM_LCD_DIV_NUM=<N>; default 16 (= 10 MHz) gives the
+        // GDMA scanner ~3 MHz of headroom for cache-flush traffic.
+#if defined(S3_PSRAM_LCD_DIV_NUM)
+        LCD_CAM.lcd_clock.lcd_clkm_div_num = S3_PSRAM_LCD_DIV_NUM;
+#else
+        LCD_CAM.lcd_clock.lcd_clkm_div_num = 16;
+#endif
     }
     else
     {
